@@ -1,7 +1,11 @@
 import { palettes } from './palette'
 
 // The same truck at night and by day.
-export const LOGOS = { dark: '/favicon.svg', light: '/favicon-light.svg' }
+// BASE_URL is / locally and /weather-routing-frontend/ on GitHub Pages.
+export const LOGOS = {
+  dark: `${import.meta.env.BASE_URL}favicon.svg`,
+  light: `${import.meta.env.BASE_URL}favicon-light.svg`,
+}
 
 export const DEFAULT_THEME = 'dark'
 const STORAGE_KEY = 'truck-routing-theme'

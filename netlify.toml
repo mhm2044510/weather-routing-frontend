@@ -1,0 +1,19 @@
+# Settings for hosting the site on Netlify.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Public values: they are visible in the browser, so never put a secret here.
+  # Replace this with the https address of the backend once it is hosted.
+  VITE_API_BASE_URL = "http://127.0.0.1:8000"
+  VITE_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+  VITE_MAP_STYLE_LIGHT_URL = "https://tiles.openfreemap.org/styles/positron"
+
+# Every address opens the app, so refreshing /trips/1 does not give a 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

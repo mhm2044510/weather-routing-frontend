@@ -41,3 +41,10 @@ On a new computer, copy `.env.example` to `.env` first.
 - Check that http://127.0.0.1:8000/api/locations/states/ opens in the browser.
 - The backend only accepts http://localhost:5173 and http://127.0.0.1:5173 by
   default. Set `CORS_ALLOWED_ORIGINS` in the backend's `.env` for other addresses.
+
+## Publish it
+
+Every push to `main` runs `.github/workflows/deploy.yml`, which checks, builds and
+publishes the site to GitHub Pages. In the repository settings, Pages must use
+"GitHub Actions" as its source. The variable `VITE_API_BASE_URL` (Settings > Secrets
+and variables > Actions > Variables) holds the https address of the hosted backend.
