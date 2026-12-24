@@ -1,0 +1,48 @@
+/* Later layers win: Tailwind utilities can override Ant Design. */
+@layer theme, base, antd, components, utilities;
+@import 'tailwindcss';
+
+/* Colours come from src/config/palette.js, through ThemeProvider. */
+@theme inline {
+  --color-canvas: var(--app-canvas);
+  --color-surface: var(--app-surface);
+  --color-raised: var(--app-raised);
+  --color-line: var(--app-line);
+  --color-ink: var(--app-ink);
+  --color-muted: var(--app-muted);
+  --color-accent: var(--app-accent);
+  --color-accentSoft: var(--app-accentSoft);
+  --color-success: var(--app-success);
+  --color-danger: var(--app-danger);
+  --font-sans: 'Barlow', system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--app-canvas, #0a1424);
+    color: var(--app-ink);
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--app-accentSoft);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .map-tooltip {
+    pointer-events: none;
+  }
+}
+
+/* MapLibre's own stylesheet is not in a layer, so neither is this. */
+.maplibregl-popup.map-tooltip .maplibregl-popup-content {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--app-raised);
+  color: var(--app-ink);
+  font: 500 14px 'Barlow', sans-serif;
+}
+.maplibregl-popup.map-tooltip .maplibregl-popup-tip {
+  display: none;
+}
