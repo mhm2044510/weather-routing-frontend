@@ -8,7 +8,7 @@ const TRIP_SELECTION = {
   hiddenRouteIds: [],
   riskLayer: 'finalRisk',
   weatherField: 'windSpeed',
-  weatherHour: null, // hours after departure; null means the whole route
+  weatherHour: 0, // hours after departure; null means each hour of arrival
 }
 
 // Shared interface state only. Backend data belongs to React Query.

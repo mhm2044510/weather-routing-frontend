@@ -40,6 +40,7 @@ export function useTripResults(tripId) {
   }
 
   return {
+    tripId,
     trip,
     routesQuery,
     checkpointsQuery,

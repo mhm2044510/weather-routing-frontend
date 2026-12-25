@@ -12,16 +12,14 @@ import { useWeatherHeatmap } from '../../hooks/ui/useWeatherHeatmap'
 const NONE_HIDDEN = []
 
 export default function WeatherHeatmap({ results, ui }) {
-  const { trip, routes, route, checkpoints, checkpoint, checkpointsQuery } = results
+  const { trip, routes, route, checkpoints, checkpoint, checkpointsQuery, chooseCheckpoint } =
+    results
   const heatmap = useWeatherHeatmap(results)
   const shownRoutes = useMemo(() => [route], [route])
-  const legend = (
-    <WeatherLegend
-      field={heatmap.field}
-      highest={heatmap.highest}
-      singleHour={heatmap.hour !== null}
-    />
-  )
+  const queries = [checkpointsQuery, heatmap.weatherQuery]
+  const failed = queries.filter((query) => query.error)
+  const ready = queries.every((query) => query.data) && checkpoints.length > 0
+  const legend = <WeatherLegend field={heatmap.field} highest={heatmap.highest} />
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -42,31 +40,36 @@ export default function WeatherHeatmap({ results, ui }) {
               routes={shownRoutes}
               hiddenRouteIds={NONE_HIDDEN}
               route={route}
-              quietRoutes
+              quietRoutes={ready}
               originName={trip.data?.origin ?? 'Origin'}
               destinationName={trip.data?.destination ?? 'Destination'}
               onSelectRoute={ui.selectRoute}
-              onSelectCheckpoint={heatmap.selectCheckpoint}
+              onSelectCheckpoint={chooseCheckpoint}
               checkpointLayer={
-                <WeatherLayers
-                  checkpoints={checkpoints}
-                  field={heatmap.field}
-                  highest={heatmap.highest}
-                  activeIds={heatmap.activeIds}
-                  selectedId={checkpoint?.checkpointId}
-                />
+                ready && (
+                  <WeatherLayers
+                    coordinates={route.geometry.coordinates}
+                    checkpoints={checkpoints}
+                    values={heatmap.values}
+                    field={heatmap.field}
+                    highest={heatmap.highest}
+                    selectedId={checkpoint?.checkpointId}
+                  />
+                )
               }
             />
-            {checkpoints.length > 0 && (
-              <div className="absolute bottom-3 left-3 hidden sm:block">{legend}</div>
-            )}
+            {ready && <div className="absolute bottom-3 left-3 hidden sm:block">{legend}</div>}
           </section>
-          {checkpoints.length > 0 && (
+          {ready && (
             <section
               aria-label="Forecast timeline"
               className="flex flex-col gap-3 border-t border-line bg-surface px-4 py-3"
             >
-              <HourTimeline heatmap={heatmap} timeZone={ui.displayTimeZone} />
+              <HourTimeline
+                heatmap={heatmap}
+                total={checkpoints.length}
+                timeZone={ui.displayTimeZone}
+              />
               <div className="sm:hidden">{legend}</div>
             </section>
           )}
@@ -75,25 +78,26 @@ export default function WeatherHeatmap({ results, ui }) {
           aria-label="Checkpoint weather"
           className="shrink-0 border-line p-3 lg:w-80 lg:overflow-y-auto lg:border-l"
         >
-          {checkpointsQuery.isPending ? (
-            <LoadingArea label="Loading the weather" />
-          ) : checkpointsQuery.error ? (
+          {failed.length > 0 ? (
             <ErrorNotice
               title="The weather could not be loaded"
-              message={`${checkpointsQuery.error.message} The trip is saved, and its route is still shown.`}
-              onRetry={checkpointsQuery.refetch}
-              retrying={checkpointsQuery.isFetching}
+              message={`${failed[0].error.message} The trip is saved, and its route is still shown.`}
+              onRetry={() => failed.forEach((query) => query.refetch())}
+              retrying={failed.some((query) => query.isFetching)}
             />
+          ) : queries.some((query) => query.isPending) ? (
+            <LoadingArea label="Loading the weather" />
           ) : checkpoint ? (
             <CheckpointDetails
               checkpoint={checkpoint}
               total={checkpoints.length}
+              hourly={heatmap.forecastOf(checkpoint)}
               timeZone={ui.displayTimeZone}
-              onClose={() => heatmap.selectCheckpoint(null)}
+              onClose={() => chooseCheckpoint(null)}
             />
           ) : (
             <p className="rounded-lg border border-line bg-surface p-4 text-muted">
-              Select a checkpoint on the map, or move the timeline, to see its weather.
+              Select a checkpoint on the map to see its weather in numbers.
             </p>
           )}
         </aside>

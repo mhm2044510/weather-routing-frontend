@@ -1,7 +1,9 @@
 import { NO_FORECAST, RISK_LEVELS } from '../../config/riskLevels'
 import RiskBadge from '../common/RiskBadge'
+import RouteSwatch from '../common/RouteSwatch'
 
-export default function MapLegend({ title }) {
+/** routes are the ones on the map, with their colours. */
+export default function MapLegend({ title, routes }) {
   return (
     <details open className="rounded-lg border border-line bg-surface/95 px-3 py-2 text-sm">
       <summary className="cursor-pointer font-semibold">{title}</summary>
@@ -11,13 +13,13 @@ export default function MapLegend({ title }) {
             <RiskBadge appearance={level} />
           </li>
         ))}
-        <li className="flex items-center gap-2 pt-1">
-          <span
-            className="h-2.5 w-5 rounded-full border-2 border-ink bg-accent"
-            aria-hidden="true"
-          />
-          Recommended route
-        </li>
+        {routes.map(({ routeId, routeNumber, isRecommended }) => (
+          <li key={routeId} className="flex items-center gap-2">
+            <RouteSwatch number={routeNumber} outlined={isRecommended} />
+            Route {routeNumber}
+            {isRecommended && ', recommended'}
+          </li>
+        ))}
       </ul>
     </details>
   )

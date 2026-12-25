@@ -1,111 +1,91 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
 import { Button, Slider } from 'antd'
-import { TIMELINE_HOURS } from '../../config/weatherFields'
-import { formatDateTime } from '../../utils/dateUtils'
+import { NO_VALUE_COLOR } from '../../config/weatherFields'
+import { useTheme } from '../../hooks/ui/useTheme'
+import { describeWeather } from '../../utils/heatmapText'
+import { mixColors } from '../../utils/weatherScale'
 
-const HOURS = Array.from({ length: TIMELINE_HOURS + 1 }, (_, hour) => hour)
-const MARKS = Object.fromEntries(
-  [0, 12, 24, 36, 48].map((hour) => [
-    hour,
-    { label: `${hour} h`, style: { whiteSpace: 'nowrap' } },
-  ]),
-)
+const markAt = (hour) => [hour, { label: `${hour} h`, style: { whiteSpace: 'nowrap' } }]
 
-const listNumbers = (checkpoints) => {
-  const numbers = checkpoints.map((item) => item.sequenceNumber)
-  if (numbers.length === 1) return `Checkpoint ${numbers[0]}`
-  return numbers.length > 4
-    ? `Checkpoints ${numbers[0]} to ${numbers.at(-1)}`
-    : `Checkpoints ${numbers.join(', ')}`
-}
-
-/** What the backend has for the selected hour, in one sentence. */
-function describeHour({ hour, hours, matching }, timeZone) {
-  if (hour === null) {
-    const without = [...hours.withoutForecast.values()].flat()
-    if (!hours.withForecast.size) return 'No data. No checkpoint of this route has a forecast.'
-    return `Each checkpoint shows the forecast for the hour the truck arrives.${
-      without.length ? ` ${listNumbers(without)}: no forecast.` : ''
-    }`
-  }
-  const missing = hours.withoutForecast.get(hour)
-  if (matching.length) {
-    const time = formatDateTime(matching[0].weatherForecast.forecastTime, timeZone)
-    const also = missing ? ` ${listNumbers(missing)}: no forecast.` : ''
-    return `${listNumbers(matching)}, forecast for ${time}.${also}`
-  }
-  if (missing) return `No data. ${listNumbers(missing)}: reached in this hour, but no forecast.`
-  if (hour > hours.lastHour) return `No data. The trip ends at hour ${hours.lastHour}.`
-  return 'No data. The truck reaches no checkpoint in this hour.'
-}
-
-export default function HourTimeline({ heatmap, timeZone }) {
-  const { hour, hours, matching, goToHour, previousHour, nextHour, afterTimeline } = heatmap
-  const cell = `${50 / HOURS.length}%`
+export default function HourTimeline({ heatmap, total, timeZone }) {
+  const { hour, lastHour, hasHourly, hourlyHighest, highest, field, goToHour } = heatmap
+  const { name } = useTheme()
+  const marks = Object.fromEntries([0, 12, 24, 36, 48].filter((h) => h <= lastHour).map(markAt))
+  const cell = `${50 / (lastHour + 1)}%`
+  const colorOf = (value) =>
+    value === null ? NO_VALUE_COLOR : mixColors(field.ramp[name], highest > 0 ? value / highest : 0)
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div role="status">
+        <div role="status" className="min-w-0 flex-1 basis-72">
           <p className="font-semibold">
-            {hour === null ? 'Whole route' : `Hour ${hour} after departure`}
+            {hour === null ? 'At the hour of arrival' : `Hour ${hour} after departure`}
           </p>
-          <p className={`text-sm ${hour !== null && !matching.length ? '' : 'text-muted'}`}>
-            {describeHour(heatmap, timeZone)}
-          </p>
+          <p className="text-sm text-muted">{describeWeather(heatmap, total, timeZone)}</p>
         </div>
-        <div className="flex gap-1">
-          <Button disabled={hour === null} onClick={() => goToHour(null)}>
-            Whole route
-          </Button>
-          <Button
-            icon={<LeftOutlined />}
-            aria-label="Previous hour with a forecast"
-            title="Previous hour with a forecast"
-            disabled={previousHour === null}
-            onClick={() => goToHour(previousHour)}
-          />
-          <Button
-            icon={<RightOutlined />}
-            aria-label="Next hour with a forecast"
-            title="Next hour with a forecast"
-            disabled={nextHour === null}
-            onClick={() => goToHour(nextHour)}
-          />
-        </div>
+        {hasHourly && (
+          <div className="flex gap-1">
+            <Button
+              type={hour === null ? 'primary' : 'default'}
+              onClick={() => goToHour(hour === null ? 0 : null)}
+            >
+              {hour === null ? 'Back to hour 0' : 'Show arrival hours'}
+            </Button>
+            <Button
+              icon={<LeftOutlined />}
+              aria-label="Previous hour"
+              disabled={!hour}
+              onClick={() => goToHour(hour - 1)}
+            />
+            <Button
+              icon={<RightOutlined />}
+              aria-label="Next hour"
+              disabled={hour === lastHour}
+              onClick={() => goToHour(hour === null ? 0 : hour + 1)}
+            />
+          </div>
+        )}
       </div>
 
-      {/* One cell per hour, filled where the backend returned a forecast. */}
-      <div>
-        <div className="flex h-2.5 gap-px" aria-hidden="true">
-          {HOURS.map((value) => (
-            <span
-              key={value}
-              onClick={() => goToHour(value)}
-              className={`flex-1 cursor-pointer rounded-xs ${
-                hours.withForecast.has(value) ? 'bg-accentSoft' : 'bg-line'
-              } ${value === hour ? 'outline-2 outline-ink' : ''}`}
-            />
-          ))}
+      {hasHourly ? (
+        <div>
+          {/* One cell per hour, in the colour of its highest value on this route. */}
+          <div className="flex h-3 gap-px" aria-hidden="true">
+            {hourlyHighest.map((value, cellHour) => (
+              <span
+                key={cellHour}
+                onClick={() => goToHour(cellHour)}
+                className={`flex-1 cursor-pointer rounded-xs ${
+                  cellHour === hour ? 'outline-2 outline-ink' : ''
+                }`}
+                style={{ background: colorOf(value) }}
+              />
+            ))}
+          </div>
+          <Slider
+            style={{ margin: `6px ${cell} 26px` }}
+            min={0}
+            max={lastHour}
+            marks={marks}
+            included={false}
+            value={hour ?? 0}
+            onChange={goToHour}
+            tooltip={{ open: false }}
+            ariaLabelForHandle="Hours after departure"
+            ariaValueTextFormatterForHandle={(value) => `Hour ${value}`}
+          />
+          <p className="text-sm text-muted">
+            Each cell has the colour of the highest {field.label.toLowerCase()} on this route in
+            that hour. Grey cells have no forecast.
+          </p>
         </div>
-        <Slider
-          style={{ margin: `6px ${cell} 26px` }}
-          min={0}
-          max={TIMELINE_HOURS}
-          marks={MARKS}
-          included={false}
-          value={hour ?? 0}
-          onChange={goToHour}
-          tooltip={{ open: false }}
-          ariaLabelForHandle="Hours after departure"
-          ariaValueTextFormatterForHandle={(value) => `Hour ${value}`}
-        />
-      </div>
-      <p className="text-sm text-muted">
-        {hours.withForecast.size > 0 && 'Blue hours have a forecast.'}
-        {afterTimeline > 0 &&
-          ` ${afterTimeline} checkpoints are reached after hour ${TIMELINE_HOURS}. You can still select them on the map.`}
-      </p>
+      ) : (
+        <p className="text-sm">
+          This trip was saved before hourly forecasts were kept, so only the hours of arrival are
+          available. Plan the trip again to see all {lastHour} hours.
+        </p>
+      )}
     </div>
   )
 }

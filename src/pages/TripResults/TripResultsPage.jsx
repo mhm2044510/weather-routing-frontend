@@ -54,7 +54,11 @@ export default function TripResultsPage() {
           timeZone={ui.displayTimeZone}
           onTimeZoneChange={ui.setDisplayTimeZone}
         />
-        <SummaryCards routes={routes} route={route} />
+        <SummaryCards
+          routes={routes}
+          route={route}
+          maxRoutes={routesQuery.data.routeLimits.maxRoutes}
+        />
       </div>
       <Tabs
         className="px-4!"

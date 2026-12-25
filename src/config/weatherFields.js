@@ -23,4 +23,5 @@ export const WEATHER_FIELDS = [
 ]
 
 export const NO_VALUE_COLOR = '#75859f'
+// Used until the backend's own lastHour is loaded.
 export const TIMELINE_HOURS = 48

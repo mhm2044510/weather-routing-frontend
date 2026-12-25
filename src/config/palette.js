@@ -14,8 +14,8 @@ export const palettes = {
     accentSoft: '#8ab6ff', // links and accent text
     success: '#3ecf8e',
     danger: '#ff7a7a',
-    routeOther: '#6f86ab', // routes that are not selected
-    routeCenter: '#4d6489', // inside of the recommended route when not selected
+    // Routes 1 to 3. Away from the risk colours, which mark the checkpoints.
+    routes: ['#3d86ff', '#2fd0e0', '#f58bd8'],
   },
   light: {
     canvas: '#f1f5fb',
@@ -29,7 +29,8 @@ export const palettes = {
     accentSoft: '#1a55c2',
     success: '#157f56',
     danger: '#c2303f',
-    routeOther: '#6b7f9f',
-    routeCenter: '#b4c4dc',
+    routes: ['#1f66e5', '#0a8391', '#bf2f97'],
   },
 }
+
+export const routeColor = ({ routes }, routeNumber) => routes[(routeNumber - 1) % routes.length]

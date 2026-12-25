@@ -37,7 +37,5 @@ export function riskAppearance(risk, type = 'finalRisk') {
   )
 }
 
-export const EXCLUSION_REASONS = {
-  NO_TRAVEL: 'Part of this route has no-travel conditions.',
-  FORECAST_UNAVAILABLE: 'Part of this route has no complete forecast.',
-}
+// Values of a trip's rankingRules.
+export const PREVIOUS_RULES = 'PREVIOUS'

@@ -1,65 +1,98 @@
 import { useMemo } from 'react'
 import { TIMELINE_HOURS, WEATHER_FIELDS } from '../../config/weatherFields'
 import { useTripUIStore } from '../../store/useTripUIStore'
-import { checkpointHour, groupByTripHour } from '../../utils/weatherHours'
-import { highestValue } from '../../utils/weatherScale'
+import {
+  forecastTimeOf,
+  highestOf,
+  highestPerHour,
+  indexByCheckpoint,
+} from '../../utils/hourlyWeather'
+import { groupByTripHour } from '../../utils/weatherHours'
+import { useTripWeather } from '../queries/useTripWeather'
 
 const NONE = []
 
-/** Weather field, trip hour and matching checkpoints of the Weather heatmap tab. */
-export function useWeatherHeatmap({ trip, checkpointsQuery, checkpoints, chooseCheckpoint }) {
+/**
+ * Weather field and hour of the Weather heatmap tab, with the value at every
+ * checkpoint. hour is null when each checkpoint shows its own hour of arrival.
+ */
+export function useWeatherHeatmap({ tripId, trip, checkpointsQuery, checkpoints }) {
+  const weatherQuery = useTripWeather(tripId)
+  const weather = weatherQuery.data
   const fieldKey = useTripUIStore((state) => state.weatherField)
   const setFieldKey = useTripUIStore((state) => state.setWeatherField)
-  const hour = useTripUIStore((state) => state.weatherHour) // null shows the whole route
-  const setHour = useTripUIStore((state) => state.setWeatherHour)
+  const chosenHour = useTripUIStore((state) => state.weatherHour)
+  const goToHour = useTripUIStore((state) => state.setWeatherHour)
+
+  // Trips saved before the hourly forecasts have only the hours of arrival.
+  const hasHourly = weather?.hasHourlyForecasts ?? false
+  const hour = hasHourly ? chosenHour : null
+  const lastHour = weather?.lastHour ?? TIMELINE_HOURS
 
   const field = WEATHER_FIELDS.find(({ key }) => key === fieldKey)
+  const byCheckpoint = useMemo(() => indexByCheckpoint(weather), [weather])
   const allRoutes = checkpointsQuery.data?.routes ?? NONE
-  const highest = useMemo(() => highestValue(allRoutes, fieldKey), [allRoutes, fieldKey])
+
+  // One scale for the whole trip, so that colours compare across hours and routes.
+  const highest = useMemo(() => {
+    const hourly = [...byCheckpoint.values()].map((item) => item[fieldKey])
+    const arrivals = allRoutes.map((route) =>
+      route.checkpoints.map((item) => item.weatherForecast?.[fieldKey]),
+    )
+    return highestOf([...hourly, ...arrivals])
+  }, [byCheckpoint, allRoutes, fieldKey])
+
+  const values = useMemo(
+    () =>
+      checkpoints.map((item) =>
+        hour === null
+          ? (item.weatherForecast?.[fieldKey] ?? null)
+          : (byCheckpoint.get(item.checkpointId)?.[fieldKey][hour] ?? null),
+      ),
+    [checkpoints, byCheckpoint, fieldKey, hour],
+  )
+
+  const hourlyHighest = useMemo(() => {
+    const items = checkpoints.map((item) => byCheckpoint.get(item.checkpointId)).filter(Boolean)
+    return highestPerHour(items, fieldKey, lastHour)
+  }, [checkpoints, byCheckpoint, fieldKey, lastHour])
 
   // The first checkpoint is the origin, so its arrival is the departure too.
   const departure = trip.data?.departureDateTime ?? checkpoints[0]?.estimatedArrival ?? null
-  const hours = useMemo(() => groupByTripHour(checkpoints, departure), [checkpoints, departure])
+  const arrivals = useMemo(() => groupByTripHour(checkpoints, departure), [checkpoints, departure])
+  const reached = [
+    ...(arrivals.withForecast.get(hour) ?? NONE),
+    ...(arrivals.withoutForecast.get(hour) ?? NONE),
+  ]
 
-  const matching = hour === null ? checkpoints : (hours.withForecast.get(hour) ?? NONE)
-  const activeIds = useMemo(() => new Set(matching.map((item) => item.checkpointId)), [matching])
-
-  const availableHours = useMemo(
-    () => [...hours.withForecast.keys()].filter((value) => value <= TIMELINE_HOURS),
-    [hours],
-  )
-
-  const goToHour = (next) => {
-    setHour(next)
-    const first = next === null ? null : hours.withForecast.get(next)?.[0]
-    chooseCheckpoint(first?.checkpointId ?? null)
-  }
-
-  /** Select a checkpoint. While one hour is shown, the timeline follows it. */
-  const selectCheckpoint = (id) => {
-    const next = checkpoints.find((item) => item.checkpointId === id)
-    if (hour !== null && next) {
-      const itsHour = checkpointHour(next, departure)
-      setHour(itsHour !== null && itsHour <= TIMELINE_HOURS ? itsHour : null)
+  /** The forecast of the selected hour, for the details of one checkpoint. */
+  const forecastOf = (checkpoint) => {
+    const item = byCheckpoint.get(checkpoint.checkpointId)
+    if (hour === null || !item) return null
+    return {
+      hour,
+      forecastTime: forecastTimeOf(weather, hour),
+      windSpeed: item.windSpeed[hour],
+      rainAmount: item.rainAmount[hour],
+      snowAmount: item.snowAmount[hour],
     }
-    chooseCheckpoint(id)
   }
 
   return {
+    weatherQuery,
     field,
     setFieldKey,
     highest,
-    departure,
+    values,
+    hasHourly,
     hour,
-    hours,
-    matching,
-    activeIds,
+    lastHour,
+    forecastTime: hour === null ? null : forecastTimeOf(weather, hour),
+    hourlyHighest,
+    missing: checkpoints.filter((_, index) => values[index] === null),
+    reached,
+    lastArrivalHour: arrivals.lastHour,
     goToHour,
-    selectCheckpoint,
-    previousHour: availableHours.filter((value) => value < (hour ?? 0)).at(-1) ?? null,
-    nextHour: availableHours.find((value) => value > (hour ?? -1)) ?? null,
-    afterTimeline: checkpoints.filter(
-      (item) => (checkpointHour(item, departure) ?? 0) > TIMELINE_HOURS,
-    ).length,
+    forecastOf,
   }
 }

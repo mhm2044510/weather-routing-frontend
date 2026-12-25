@@ -1,6 +1,6 @@
 import dayjs from 'dayjs'
 import { describe, expect, it } from 'vitest'
-import { FORM_DEFAULTS } from '../config/formDefaults'
+import { CHECKPOINT_INTERVALS, FORM_DEFAULTS } from '../config/formDefaults'
 import { isBeyondForecast, isPast, toUtcIso } from './dateUtils'
 import { formatDuration } from './formatters'
 import { boundsOf } from './geojson'
@@ -31,6 +31,11 @@ describe('dates', () => {
 })
 
 describe('trip payload', () => {
+  it('starts with 25-mile checkpoints and offers 10, 25 and 50', () => {
+    expect(FORM_DEFAULTS.checkpointIntervalMiles).toBe(25)
+    expect(CHECKPOINT_INTERVALS).toEqual([10, 25, 50])
+  })
+
   it('has exactly the structure the backend expects', () => {
     const payload = toTripPayload({
       ...FORM_DEFAULTS,
@@ -46,7 +51,7 @@ describe('trip payload', () => {
       departureDateTime: '2026-12-25T11:00:00Z',
       loadWeight: 18000,
       drivingSpeed: 65,
-      checkpointIntervalMiles: 50,
+      checkpointIntervalMiles: 25,
       drivingRules: {
         breakInterval: 8,
         breakDurationMinutes: 30,

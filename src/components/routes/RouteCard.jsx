@@ -1,7 +1,9 @@
 import { EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons'
 import { Button } from 'antd'
-import { EXCLUSION_REASONS } from '../../config/riskLevels'
 import { formatDistance, formatDuration } from '../../utils/formatters'
+import RouteSwatch from '../common/RouteSwatch'
+import { describeExclusion } from '../../utils/routeNotes'
+import MissingForecastWarning from './MissingForecastWarning'
 import RiskShareBar from './RiskShareBar'
 
 export default function RouteCard({ route, selected, hidden, onSelect, onToggle }) {
@@ -13,6 +15,7 @@ export default function RouteCard({ route, selected, hidden, onSelect, onToggle 
       }`}
     >
       <div className="flex min-h-8 items-center gap-3 pr-10">
+        <RouteSwatch number={route.routeNumber} outlined={route.isRecommended} />
         {/* The button covers the whole card. */}
         <button
           type="button"
@@ -41,10 +44,12 @@ export default function RouteCard({ route, selected, hidden, onSelect, onToggle 
         breaks, {formatDistance(route.distance, route.distanceUnit)}
       </p>
       <RiskShareBar summary={route.riskSummary} />
-      {route.exclusionReason && (
-        <p className="pt-3 text-sm text-muted">
-          Cannot be recommended. {EXCLUSION_REASONS[route.exclusionReason] ?? route.exclusionReason}
-        </p>
+      {route.exclusionReason ? (
+        <p className="pt-3 text-sm text-muted">Cannot be recommended. {describeExclusion(route)}</p>
+      ) : (
+        <div className="pt-3 empty:hidden">
+          <MissingForecastWarning route={route} />
+        </div>
       )}
     </li>
   )

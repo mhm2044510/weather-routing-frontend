@@ -23,7 +23,19 @@ function Block({ title, children }) {
   )
 }
 
-export default function CheckpointDetails({ checkpoint, total, timeZone, onClose }) {
+function Weather({ forecast, timeZone }) {
+  return (
+    <dl>
+      <Row label="Forecast for">{formatDateTime(forecast.forecastTime, timeZone)}</Row>
+      <Row label="Wind">{formatNumber(forecast.windSpeed, 'mph')}</Row>
+      <Row label="Rain">{formatNumber(forecast.rainAmount, 'in/hr')}</Row>
+      <Row label="Snow">{formatNumber(forecast.snowAmount, 'in/hr')}</Row>
+    </dl>
+  )
+}
+
+/** hourly is the forecast of a selected hour, shown above the one of the arrival. */
+export default function CheckpointDetails({ checkpoint, total, hourly, timeZone, onClose }) {
   const { weatherForecast: weather, risk } = checkpoint
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-line bg-surface p-4">
@@ -45,19 +57,19 @@ export default function CheckpointDetails({ checkpoint, total, timeZone, onClose
           {checkpoint.latitude.toFixed(4)}, {checkpoint.longitude.toFixed(4)}
         </Row>
       </dl>
-      <Block title="Weather forecast">
+      {hourly && (
+        <Block title={`Weather at hour ${hourly.hour}`}>
+          <Weather forecast={hourly} timeZone={timeZone} />
+        </Block>
+      )}
+      <Block title={hourly ? 'Weather when the truck arrives' : 'Weather forecast'}>
         {weather ? (
-          <dl>
-            <Row label="Forecast for">{formatDateTime(weather.forecastTime, timeZone)}</Row>
-            <Row label="Wind">{formatNumber(weather.windSpeed, 'mph')}</Row>
-            <Row label="Rain">{formatNumber(weather.rainAmount, 'in/hr')}</Row>
-            <Row label="Snow">{formatNumber(weather.snowAmount, 'in/hr')}</Row>
-          </dl>
+          <Weather forecast={weather} timeZone={timeZone} />
         ) : (
           <p className="text-muted">There is no forecast for this arrival time.</p>
         )}
       </Block>
-      <Block title="Risk">
+      <Block title={hourly ? 'Risk when the truck arrives' : 'Risk'}>
         {risk ? (
           <dl>
             {RISK_TYPES.map(({ key, label }) => (

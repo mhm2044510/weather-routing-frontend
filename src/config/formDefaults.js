@@ -4,7 +4,7 @@ export const CHECKPOINT_INTERVALS = [10, 25, 50]
 export const FORM_DEFAULTS = {
   loadWeight: 18000,
   drivingSpeed: 65,
-  checkpointIntervalMiles: 50,
+  checkpointIntervalMiles: 25,
   drivingRules: {
     breakInterval: 8,
     breakDurationMinutes: 30,

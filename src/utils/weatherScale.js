@@ -9,18 +9,6 @@ export function mixColors([from, to], share) {
   return `rgb(${mixed.join(', ')})`
 }
 
-/**
- * Highest value of a weather field over all routes, so that routes compare fairly.
- * null means that there is no data, which is not the same as 0.
- */
-export function highestValue(routes, key) {
-  const values = routes
-    .flatMap((route) => route.checkpoints)
-    .map((item) => item.weatherForecast?.[key])
-    .filter((value) => typeof value === 'number')
-  return values.length ? Math.max(...values) : null
-}
-
 /** Largest radius in pixels, at a map zoom, for circles that must not touch. */
 export function radiusLimit(milesApart, latitude, zoom) {
   const milesPerPixel = (24_901 * Math.cos((latitude * Math.PI) / 180)) / (512 * 2 ** zoom)

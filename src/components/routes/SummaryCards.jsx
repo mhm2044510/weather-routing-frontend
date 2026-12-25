@@ -1,9 +1,9 @@
 import { formatDistance, formatDuration, formatPercent } from '../../utils/formatters'
 
-export default function SummaryCards({ routes, route }) {
+export default function SummaryCards({ routes, route, maxRoutes }) {
   const recommended = routes.find((item) => item.isRecommended)
   const cards = [
-    { label: 'Routes found', value: routes.length },
+    { label: 'Routes found', value: `${routes.length} of ${maxRoutes}` },
     { label: 'Recommended', value: recommended ? `Route ${recommended.routeNumber}` : 'None' },
     {
       label: `Route ${route.routeNumber} distance`,

@@ -1,11 +1,11 @@
-import { RISK_LEVELS, RISK_TYPES } from '../config/riskLevels'
+import { PREVIOUS_RULES, RISK_LEVELS, RISK_TYPES } from '../config/riskLevels'
 
 // Explains the backend's recommendation. It never makes one: the rules below are
 // those of the Engine's RouteRecommender, and isRecommended stays the authority.
 
 const severity = (code) => RISK_LEVELS.findIndex((level) => level.code === code)
 
-/** The figures the Engine compared for one route. */
+/** One route with the details that explain its risk. */
 export function judgeRoute(route, checkpoints) {
   const rated = checkpoints.filter((item) => item.risk)
   const worstCode = rated.reduce(
@@ -13,11 +13,9 @@ export function judgeRoute(route, checkpoints) {
     null,
   )
   const worst = rated.filter((item) => item.risk.finalRisk === worstCode)
-  const level = RISK_LEVELS.find((item) => item.code === worstCode)
   return {
     route,
     worstCode,
-    worstShare: level ? route.riskSummary[level.summaryKey] : null,
     arrival: checkpoints.at(-1)?.estimatedArrival ?? null,
     firstWorst: worst[0] ?? null,
     worstCount: worst.length,
@@ -28,10 +26,15 @@ export function judgeRoute(route, checkpoints) {
   }
 }
 
+// Lower is better for every rule, and a rule counts only when the ones above it are
+// equal. The backend sends the figures as it compares them, so nothing is rounded here.
 const COMPARE = {
-  risk: (a, b) => severity(a.worstCode) - severity(b.worstCode),
-  share: (a, b) => a.worstShare - b.worstShare,
-  arrival: (a, b) => Date.parse(a.arrival) - Date.parse(b.arrival),
+  // Severe miles plus the miles without weather data.
+  severe: (a, b) => a.route.rankedSevereMiles - b.route.rankedSevereMiles,
+  high: (a, b) => a.route.riskMiles.high - b.route.riskMiles.high,
+  average: (a, b) => a.route.averageRisk - b.route.averageRisk,
+  missing: (a, b) => a.route.riskMiles.withoutForecast - b.route.riskMiles.withoutForecast,
+  time: (a, b) => a.route.estimatedTravelTimeMinutes - b.route.estimatedTravelTimeMinutes,
   number: (a, b) => a.route.routeNumber - b.route.routeNumber,
 }
 const RULES = Object.keys(COMPARE)
@@ -39,10 +42,12 @@ const RULES = Object.keys(COMPARE)
 /**
  * Find the rule that separated the recommended route from the next best one.
  * decidedBy is 'none', 'only', a key of COMPARE, or null when these figures do
- * not explain the backend's choice.
+ * not explain the backend's choice. It is 'previous' for a trip that was planned
+ * under earlier rules: these figures did not decide it, even when they agree.
  */
-export function explainRecommendation(judgements) {
-  const winner = judgements.find((item) => item.route.isRecommended)
+export function explainRecommendation(judgements, rankingRules) {
+  const winner = judgements.find((item) => item.route.isRecommended) ?? null
+  if (rankingRules === PREVIOUS_RULES) return { decidedBy: 'previous', winner, runnerUp: null }
   if (!winner) return { decidedBy: 'none', winner: null, runnerUp: null }
 
   const decidingRule = (a, b) => RULES.find((rule) => COMPARE[rule](a, b) !== 0)

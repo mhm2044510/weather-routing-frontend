@@ -10,9 +10,17 @@ import { useRouteJudgement } from '../../hooks/ui/useRouteJudgement'
 const RiskCharts = lazy(() => import('../../components/charts/RiskCharts'))
 
 export default function ResultsPanel({ results, ui }) {
-  const { routes, route, checkpoints, checkpoint, checkpointsQuery, chooseCheckpoint } = results
+  const {
+    routesQuery,
+    routes,
+    route,
+    checkpoints,
+    checkpoint,
+    checkpointsQuery,
+    chooseCheckpoint,
+  } = results
 
-  const judgement = useRouteJudgement(routes, checkpointsQuery.data)
+  const judgement = useRouteJudgement(routesQuery.data, checkpointsQuery.data)
 
   const checkpointState = checkpointsQuery.isPending ? (
     <LoadingArea label="Loading checkpoints" />
@@ -43,7 +51,7 @@ export default function ResultsPanel({ results, ui }) {
                 />
               )}
               <RouteList
-                routes={routes}
+                routesData={routesQuery.data}
                 selectedRouteId={route.routeId}
                 hiddenRouteIds={ui.hiddenRouteIds}
                 onSelect={ui.selectRoute}

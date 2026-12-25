@@ -1,6 +1,14 @@
+import RouteAvailability from './RouteAvailability'
 import RouteCard from './RouteCard'
 
-export default function RouteList({ routes, selectedRouteId, hiddenRouteIds, onSelect, onToggle }) {
+export default function RouteList({
+  routesData,
+  selectedRouteId,
+  hiddenRouteIds,
+  onSelect,
+  onToggle,
+}) {
+  const { routes } = routesData
   return (
     <div className="flex flex-col gap-3">
       <ul className="flex flex-col gap-3">
@@ -15,6 +23,7 @@ export default function RouteList({ routes, selectedRouteId, hiddenRouteIds, onS
           />
         ))}
       </ul>
+      <RouteAvailability routesData={routesData} />
       <p className="text-sm text-muted">
         Percentages are the share of the route&apos;s distance at each risk level.
       </p>

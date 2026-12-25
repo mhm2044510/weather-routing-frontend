@@ -3,93 +3,101 @@ import { useMemo } from 'react'
 import { NO_VALUE_COLOR } from '../../config/weatherFields'
 import { useTheme } from '../../hooks/ui/useTheme'
 import { formatNumber } from '../../utils/formatters'
-import { toWeatherFeatures } from '../../utils/geojson'
+import { toBandFeatures, toWeatherFeatures } from '../../utils/geojson'
+import { buildBand } from '../../utils/weatherBand'
 import { mixColors, radiusLimit } from '../../utils/weatherScale'
 import { CHECKPOINT_LAYER } from '../maps/CheckpointLayers'
 
 const ZOOMS = [3, 4, 5, 6, 7, 8, 9, 10]
 const SMALLEST_DOT = 2.5
+const BAND_WIDTH = ['interpolate', ['linear'], ['zoom'], 3, 9, 6, 16, 10, 26]
+const CASING_WIDTH = ['interpolate', ['linear'], ['zoom'], 3, 12, 6, 19, 10, 29]
+const ROUND = { 'line-cap': 'round', 'line-join': 'round' }
 
 /**
- * Translucent circles at the checkpoints, larger and stronger for higher values.
- * Nothing is drawn in between, because the backend has no weather there.
+ * The checkpoints with their forecast, on a band whose colours in between are
+ * estimated. values has one number per checkpoint, or null without a forecast.
  */
-export default function WeatherLayers({ checkpoints, field, highest, activeIds, selectedId }) {
+export default function WeatherLayers({
+  coordinates,
+  checkpoints,
+  values,
+  field,
+  highest,
+  selectedId,
+}) {
   const { name, palette } = useTheme()
 
-  const data = useMemo(
-    () =>
-      toWeatherFeatures(checkpoints, (item) => {
-        const value = item.weatherForecast?.[field.key] ?? null
-        const share = highest > 0 && value !== null ? value / highest : 0
+  const { band, points } = useMemo(() => {
+    const colorOf = (value) =>
+      value === null
+        ? NO_VALUE_COLOR
+        : mixColors(field.ramp[name], highest > 0 ? value / highest : 0)
+    const valueOf = new Map(checkpoints.map((item, i) => [item.checkpointId, values[i]]))
+    return {
+      band: toBandFeatures(buildBand(coordinates, checkpoints, values), colorOf),
+      points: toWeatherFeatures(checkpoints, ({ checkpointId }) => {
+        const value = valueOf.get(checkpointId)
         return {
-          share,
           hasValue: value !== null,
-          active: activeIds.has(item.checkpointId),
-          selected: item.checkpointId === selectedId,
-          color: value === null ? NO_VALUE_COLOR : mixColors(field.ramp[name], share),
+          selected: checkpointId === selectedId,
+          color: colorOf(value),
           label:
             value === null ? 'no forecast' : `${field.label} ${formatNumber(value, field.unit)}`,
         }
       }),
-    [checkpoints, field, highest, activeIds, selectedId, name],
-  )
+    }
+  }, [coordinates, checkpoints, values, field, highest, selectedId, name])
 
-  // Circles stay apart at every zoom, so they never look like a continuous surface.
+  // The dots stay apart at every zoom, so that the real forecasts stand out.
   const [first, second] = checkpoints
-  const atEveryZoom = (size, smallest = 0) => [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    ...ZOOMS.flatMap((zoom) => {
-      const limit = second
-        ? radiusLimit(second.distanceFromStart - first.distanceFromStart, first.latitude, zoom)
-        : Infinity
-      return [zoom, size(Math.min(Math.max(limit, smallest), 100))]
-    }),
-  ]
-  const halo = (limit) => ['min', limit, ['+', 9, ['*', 20, ['get', 'share']]]]
-  const dot = (limit) => [
-    'case',
-    ['get', 'selected'],
-    Math.max(7, Math.min(10, limit)),
-    ['get', 'active'],
-    Math.min(7, limit),
-    Math.min(4.5, limit),
-  ]
-  const shown = ['all', ['get', 'active'], ['get', 'hasValue']]
+  const dotSize = ZOOMS.flatMap((zoom) => {
+    const limit = second
+      ? radiusLimit(second.distanceFromStart - first.distanceFromStart, first.latitude, zoom)
+      : Infinity
+    const size = Math.max(Math.min(6, limit), SMALLEST_DOT)
+    return [zoom, ['case', ['get', 'selected'], Math.max(size, 9), size]]
+  })
 
   return (
-    <Source id="weather" type="geojson" data={data}>
-      <Layer
-        id="weather-halo"
-        type="circle"
-        filter={shown}
-        paint={{
-          'circle-color': ['get', 'color'],
-          'circle-opacity': 0.45,
-          'circle-radius': atEveryZoom(halo),
-        }}
-      />
-      <Layer
-        id={CHECKPOINT_LAYER}
-        type="circle"
-        layout={{ 'circle-sort-key': ['case', ['get', 'selected'], 2, ['get', 'active'], 1, 0] }}
-        paint={{
-          // Hollow: no forecast, or a forecast for another hour.
-          'circle-color': ['case', shown, ['get', 'color'], palette.canvas],
-          'circle-radius': atEveryZoom(dot, SMALLEST_DOT),
-          'circle-stroke-color': [
-            'case',
-            ['get', 'selected'],
-            palette.ink,
-            shown,
-            palette.canvas,
-            NO_VALUE_COLOR,
-          ],
-          'circle-stroke-width': ['case', ['get', 'selected'], 3, 1],
-        }}
-      />
-    </Source>
+    <>
+      <Source id="weather-band" type="geojson" data={band} tolerance={0}>
+        <Layer
+          id="weather-band-casing"
+          type="line"
+          layout={ROUND}
+          paint={{ 'line-color': palette.canvas, 'line-width': CASING_WIDTH }}
+        />
+        <Layer
+          id="weather-band"
+          type="line"
+          filter={['get', 'hasValue']}
+          layout={ROUND}
+          paint={{ 'line-color': ['get', 'color'], 'line-width': BAND_WIDTH }}
+        />
+        {/* Thin and grey, so that a gap never looks like a low value. */}
+        <Layer
+          id="weather-band-missing"
+          type="line"
+          filter={['!', ['get', 'hasValue']]}
+          layout={ROUND}
+          paint={{ 'line-color': NO_VALUE_COLOR, 'line-width': 3 }}
+        />
+      </Source>
+      <Source id="weather" type="geojson" data={points}>
+        <Layer
+          id={CHECKPOINT_LAYER}
+          type="circle"
+          layout={{ 'circle-sort-key': ['case', ['get', 'selected'], 1, 0] }}
+          paint={{
+            // Hollow without a forecast.
+            'circle-color': ['case', ['get', 'hasValue'], ['get', 'color'], palette.canvas],
+            'circle-radius': ['interpolate', ['linear'], ['zoom'], ...dotSize],
+            'circle-stroke-color': ['case', ['get', 'hasValue'], palette.ink, NO_VALUE_COLOR],
+            'circle-stroke-width': ['case', ['get', 'selected'], 3, 1.25],
+          }}
+        />
+      </Source>
+    </>
   )
 }

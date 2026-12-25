@@ -5,6 +5,7 @@ import BaseMap from './BaseMap'
 import { CHECKPOINT_LAYER } from './CheckpointLayers'
 import FitBounds from './FitBounds'
 import PlaceMarker from './PlaceMarker'
+import RouteNumbers from './RouteNumbers'
 import RouteLayers, { ROUTE_HIT_LAYER } from './RouteLayers'
 
 // Room for the layer picker on top and the city labels.
@@ -70,6 +71,7 @@ export default function TripMap({
       <FitBounds bounds={bounds} padding={PADDING} />
       <RouteLayers routes={visible} selectedRouteId={route.routeId} quiet={quietRoutes} />
       {visible.includes(route) && checkpointLayer}
+      {visible.length > 1 && <RouteNumbers routes={visible} onSelect={onSelectRoute} />}
       <PlaceMarker longitude={start[0]} latitude={start[1]} letter="A" name={originName} />
       <PlaceMarker longitude={end[0]} latitude={end[1]} letter="B" name={destinationName} />
       {hover?.coordinates && (

@@ -46,7 +46,10 @@ export default function MapArea({ results, ui }) {
             <RiskLayerPicker value={ui.riskLayer} onChange={ui.setRiskLayer} />
           </div>
           <div className="absolute bottom-3 left-3 hidden sm:block">
-            <MapLegend title={`${layerName} risk`} />
+            <MapLegend
+              title={`${layerName} risk`}
+              routes={routes.filter((item) => !ui.hiddenRouteIds.includes(item.routeId))}
+            />
           </div>
         </section>
         {checkpoints.length > 0 && (
